@@ -21,6 +21,7 @@ def base_limpia():
         cur = con.cursor()
         cur.execute((SQL / "schema.sql").read_text())
         cur.execute((SQL / "seed.sql").read_text())
+        cur.execute((SQL / "abet_ra1.sql").read_text())
         con.commit()
     finally:
         con.close()
