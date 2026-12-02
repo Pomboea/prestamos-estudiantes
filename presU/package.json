@@ -7,7 +7,9 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''"
+		"prepare": "svelte-kit sync || echo ''",
+		"build:movil": "vite build --mode movil && cap sync android",
+		"apk": "npm run build:movil && cd android && ./gradlew assembleDebug"
 	},
 	"devDependencies": {
 		"@capacitor/cli": "^9.0.0",
