@@ -24,7 +24,14 @@ require('dotenv').config({ quiet: true });
   if (vigente && process.env.FORZAR_SEMILLA !== 'true') {
     console.log('La base de datos ya tiene la semilla del Taller 1; no se modifica.');
   } else {
-    await c.query(fs.readFileSync(path.join(__dirname, '../sql/schema.sql'), 'utf8'));
+    let esquema = fs.readFileSync(path.join(__dirname, '../sql/schema.sql'), 'utf8');
+    // TiDB (MySQL compatible) no soporta TRIGGER: se omiten los triggers que solo protegen la columna 'creado'.
+    const [[v]] = await c.query('SELECT VERSION() AS v');
+    if (/tidb/i.test(v.v) || process.env.DB_SIN_TRIGGERS === 'true') {
+      esquema = esquema.split('\n').filter((l) => !/^\s*CREATE\s+TRIGGER/i.test(l)).join('\n');
+      console.log('Motor sin soporte de triggers: se omiten.');
+    }
+    await c.query(esquema);
     await c.query(fs.readFileSync(path.join(__dirname, '../sql/seed.sql'), 'utf8'));
     console.log('Esquema y datos semilla creados.');
   }
