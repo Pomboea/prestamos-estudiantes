@@ -6,6 +6,28 @@
   import Boton from '$lib/components/Boton.svelte';
   import Alerta from '$lib/components/Alerta.svelte';
   import { iniciarSesion } from '$lib/services/api_usuario.js';
+  import { esNativo } from '$lib/token.js';
+  import { onMount } from 'svelte';
+
+  // App móvil: la dirección HTTPS de las APIs se puede cambiar sin recompilar el APK
+  let nativo = false;
+  let apiUrl = '';
+  let apiAuxUrl = '';
+  onMount(() => {
+    nativo = esNativo();
+    apiUrl = localStorage.getItem('api_url') || import.meta.env.VITE_API_URL || '';
+    apiAuxUrl = localStorage.getItem('api_aux_url') || import.meta.env.VITE_API_AUX_URL || '';
+  });
+  function guardarServidor() {
+    const limpiar = (u) => u.trim().replace(/\/+$/, '');
+    if (apiUrl && !/^https:\/\//.test(limpiar(apiUrl))) {
+      mensaje = 'Use una dirección HTTPS (Android bloquea HTTP sin cifrar)';
+      return;
+    }
+    localStorage.setItem('api_url', limpiar(apiUrl));
+    localStorage.setItem('api_aux_url', limpiar(apiAuxUrl));
+    location.reload(); // los servicios leen la dirección al cargar
+  }
 
   let correo = '';
   let contrasena = '';
@@ -36,6 +58,16 @@
     </form>
     <Alerta tipo="error" {mensaje} />
   </Card>
+  {#if nativo}
+    <Card>
+      <details>
+        <summary>Servidor (app móvil)</summary>
+        <CampoFormulario etiqueta="URL API principal (FastAPI)" nombre="api_url" bind:valor={apiUrl} ayuda="p. ej. https://api-prestamos-fastapi.onrender.com" />
+        <CampoFormulario etiqueta="URL API auxiliar (Express)" nombre="api_aux_url" bind:valor={apiAuxUrl} />
+        <Boton variante="gris" on:click={guardarServidor}>Guardar y recargar</Boton>
+      </details>
+    </Card>
+  {/if}
 </div>
 
 <style>

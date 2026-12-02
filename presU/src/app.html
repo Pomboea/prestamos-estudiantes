@@ -4,6 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>PrestaU · Préstamos entre estudiantes</title>
+		<script>
+			// Dirección de la API configurable en tiempo de ejecución (app móvil): se guarda en
+			// localStorage desde la pantalla de inicio de sesión y se lee ANTES de cargar los servicios.
+			try {
+				window.__PRESU_API__ = localStorage.getItem('api_url') || '';
+				window.__PRESU_API_AUX__ = localStorage.getItem('api_aux_url') || '';
+			} catch (e) {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
