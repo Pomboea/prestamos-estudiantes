@@ -94,6 +94,7 @@ COLUMNAS_PDF = [  # (campo, encabezado, ancho en cm)
     ("codigo_estudiantil", "Cód. est.", 1.4), ("programa_codigo", "Programa", 1.6), ("propietario", "Propietario", 2.45),
 ]
 FUENTE, TAM = "Helvetica", 6.8
+BLOQUE_PDF = 300  # filas por bloque de tabla (ver medición v1 vs v2)
 
 
 def _corto(v, ancho_cm):
@@ -125,11 +126,12 @@ def generar_pdf(filas: list[dict], filtros, usuario: str, total_coincidencias: i
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), GRIS), ("BOX", (0, 0), (-1, -1), 0.5, AZUL),
                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
     elementos += [t, Spacer(1, 0.3 * cm)]
-    datos = [[h for _, h, _ in COLUMNAS_PDF]]
-    for f in filas:
-        datos.append([_corto(f.get(k), a) for k, _, a in COLUMNAS_PDF])
-    tabla = LongTable(datos, colWidths=[a * cm for _, _, a in COLUMNAS_PDF], repeatRows=1)
-    tabla.setStyle(TableStyle([
+    encabezado = [h for _, h, _ in COLUMNAS_PDF]
+    cuerpo = [[_corto(f.get(k), a) for k, _, a in COLUMNAS_PDF] for f in filas]
+    # La tabla se divide en BLOQUES de BLOQUE_PDF filas: reportlab parte una tabla larga página a página
+    # y re-mide el resto en cada corte (costo ~ n²). Con bloques acotados el costo vuelve a ser lineal
+    # (medición v1 → v2 en out/mediciones).
+    estilo = TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), AZUL), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTNAME", (0, 1), (-1, -1), FUENTE),
         ("FONTSIZE", (0, 0), (-1, -1), TAM), ("LEADING", (0, 0), (-1, -1), 8),
@@ -137,8 +139,12 @@ def generar_pdf(filas: list[dict], filtros, usuario: str, total_coincidencias: i
         ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, GRIS]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#D1D5DB")),
-        ("BOX", (0, 0), (-1, -1), 0.5, AZUL), ("ALIGN", (5, 1), (5, -1), "CENTER")]))
-    elementos.append(tabla)
+        ("BOX", (0, 0), (-1, -1), 0.5, AZUL), ("ALIGN", (5, 1), (5, -1), "CENTER")])
+    anchos = [a * cm for _, _, a in COLUMNAS_PDF]
+    for i in range(0, max(len(cuerpo), 1), BLOQUE_PDF):
+        tabla = LongTable([encabezado] + cuerpo[i:i + BLOQUE_PDF], colWidths=anchos, repeatRows=1)
+        tabla.setStyle(estilo)
+        elementos.append(tabla)
     if not filas:
         elementos.append(Paragraph("No hay préstamos que cumplan los criterios seleccionados.", normal))
     r = resumen(filas)
