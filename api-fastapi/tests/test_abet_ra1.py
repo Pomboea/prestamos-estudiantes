@@ -246,3 +246,19 @@ def test_D07_menu_por_rol(cliente, admin, coord, ana):
     assert {"/tablero", "/reportes"} <= rutas(admin)
     assert {"/tablero", "/reportes"} <= rutas(coord)
     assert "/reportes" in rutas(ana) and "/tablero" not in rutas(ana)
+
+
+def test_R13_pdf_paginado_encabezado_una_vez_por_pagina(cliente, admin):
+    """Regresión del defecto cosmético v2: con bloques fijos de 300 filas el encabezado de la tabla
+    se repetía a mitad de página. Se generan 700 filas (a partir de filas reales replicadas)."""
+    from datetime import date
+    from app.services.consulta_prestamos import FiltrosReporte
+    from app.services.documentos import generar_pdf
+    base = cliente.get(R, params={**RANGO, "tamano": 100}, headers=admin).json()["filas"]
+    filas = [dict(base[i % len(base)], codigo_prestamo=f"SOL-T{i:05d}") for i in range(700)]
+    pdf = PdfReader(io.BytesIO(generar_pdf(filas, FiltrosReporte(date(2026, 1, 1), date(2026, 12, 31)), "Prueba", 700)))
+    paginas = [p.extract_text() for p in pdf.pages]
+    assert len(paginas) >= 15
+    assert all(t.count("Propietario") == 1 for t in paginas), [t.count("Propietario") for t in paginas]
+    assert sum(t.count("SOL-T") for t in paginas) == 700
+    assert "Resumen por estado" in paginas[-1] and f"Página {len(paginas)} de {len(paginas)}" in paginas[-1]

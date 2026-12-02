@@ -17,7 +17,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas as rl_canvas
-from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.services.consulta_prestamos import COLUMNAS, ESTADOS_PRESTAMO, resumen
 
@@ -87,14 +87,13 @@ class _CanvasNumerado(rl_canvas.Canvas):
 # Columnas del PDF (documento para auditoría: legible en una sola línea por registro).
 # El Excel conserva TODAS las columnas con fecha y hora completas.
 COLUMNAS_PDF = [  # (campo, encabezado, ancho en cm)
-    ("codigo_prestamo", "Código", 1.9), ("fecha_prestamo", "F. préstamo", 1.6),
-    ("fecha_devolucion_esperada", "Esperada", 1.6), ("fecha_devolucion", "F. devolución", 1.6),
+    ("codigo_prestamo", "Código", 1.9), ("fecha_prestamo", "Préstamo", 1.6),
+    ("fecha_devolucion_esperada", "Esperada", 1.6), ("fecha_devolucion", "Devuelto", 1.6),
     ("estado_prestamo", "Estado", 2.5), ("dias_retraso", "Retraso", 1.0), ("codigo_objeto", "Cód. objeto", 1.7),
     ("objeto", "Objeto", 2.85), ("categoria", "Categoría", 3.0), ("solicitante", "Solicitante", 2.7),
     ("codigo_estudiantil", "Cód. est.", 1.4), ("programa_codigo", "Programa", 1.6), ("propietario", "Propietario", 2.45),
 ]
 FUENTE, TAM = "Helvetica", 6.8
-BLOQUE_PDF = 300  # filas por bloque de tabla (ver medición v1 vs v2)
 
 
 def _corto(v, ancho_cm):
@@ -128,9 +127,8 @@ def generar_pdf(filas: list[dict], filtros, usuario: str, total_coincidencias: i
     elementos += [t, Spacer(1, 0.3 * cm)]
     encabezado = [h for _, h, _ in COLUMNAS_PDF]
     cuerpo = [[_corto(f.get(k), a) for k, _, a in COLUMNAS_PDF] for f in filas]
-    # La tabla se divide en BLOQUES de BLOQUE_PDF filas: reportlab parte una tabla larga página a página
-    # y re-mide el resto en cada corte (costo ~ n²). Con bloques acotados el costo vuelve a ser lineal
-    # (medición v1 → v2 en out/mediciones).
+    # Una sola LongTable larga hace que reportlab la parta página a página re-midiendo el resto en cada
+    # corte (costo ~ n², medición v1 en out/mediciones). Por eso se pagina explícitamente más abajo.
     estilo = TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), AZUL), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTNAME", (0, 1), (-1, -1), FUENTE),
@@ -141,10 +139,24 @@ def generar_pdf(filas: list[dict], filtros, usuario: str, total_coincidencias: i
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#D1D5DB")),
         ("BOX", (0, 0), (-1, -1), 0.5, AZUL), ("ALIGN", (5, 1), (5, -1), "CENTER")])
     anchos = [a * cm for _, _, a in COLUMNAS_PDF]
-    for i in range(0, max(len(cuerpo), 1), BLOQUE_PDF):
-        tabla = LongTable([encabezado] + cuerpo[i:i + BLOQUE_PDF], colWidths=anchos, repeatRows=1)
+    # Paginación propia: se calcula cuántas filas caben en cada página (todas las filas son de una
+    # línea, alto fijo) y se arma UNA tabla por página con su encabezado, seguida de salto de página.
+    # Así el costo es lineal (v2 en out/mediciones) y el encabezado aparece solo arriba de cada página
+    # (con bloques fijos de 300 filas el encabezado se repetía a mitad de página, defecto cosmético v2).
+    alto_util = doc.height - 12  # 12 pt = relleno superior e inferior del marco
+    _, alto_fila = Table([encabezado], colWidths=anchos, style=estilo).wrap(doc.width, alto_util)
+    ocupado = sum(e.wrap(doc.width, alto_util)[1] for e in elementos)
+    por_pagina = max(int(alto_util // alto_fila) - 2, 1)          # -1 encabezado, -1 margen de seguridad
+    en_primera = max(int((alto_util - ocupado) // alto_fila) - 2, 1)
+    i, n = 0, 0
+    while i < len(cuerpo):
+        cupo = en_primera if n == 0 else por_pagina
+        tabla = Table([encabezado] + cuerpo[i:i + cupo], colWidths=anchos, repeatRows=1)
         tabla.setStyle(estilo)
         elementos.append(tabla)
+        i += cupo; n += 1
+        if i < len(cuerpo):
+            elementos.append(PageBreak())
     if not filas:
         elementos.append(Paragraph("No hay préstamos que cumplan los criterios seleccionados.", normal))
     r = resumen(filas)
