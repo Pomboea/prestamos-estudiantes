@@ -1,0 +1,13 @@
+%% Cómo se propagan el rol y los permisos por todo el flujo
+flowchart TB
+  L["Login → JWT {sub, correo, rol, exp}"] --> MX["GET /api/auth/mis-modulos<br/>(tabla moduloxrol)"]
+  MX --> MENU["Menú Svelte: solo módulos con puede_leer<br/>admin: tablero+reportes · coordinador: tablero+reportes · estudiante: reportes"]
+  MENU --> RUTA["+layout.svelte bloquea rutas fuera del menú"]
+  RUTA --> REQ["Cada petición lleva Bearer JWT"]
+  REQ --> DEP["FastAPI: requiere_permiso(módulo, 'leer') → 403 si no hay fila en moduloxrol"]
+  DEP --> RN{"Regla de negocio por rol"}
+  RN -->|admin| TODO["Todos los préstamos · cualquier destinatario"]
+  RN -->|coordinador| TODOL["Todos los préstamos · solo lectura · cualquier destinatario"]
+  RN -->|estudiante| PROPIO["WHERE solicitante = yo OR propietario = yo<br/>correo solo a sí mismo · sin tablero (403)"]
+  TODO & TODOL & PROPIO --> DOC["Pantalla, PDF, Excel y correo contienen EXACTAMENTE las mismas filas"]
+  PBI["Power BI (iframe)"] -.->|"no conoce el JWT: por eso solo datos agregados sin datos personales"| MENU

@@ -50,7 +50,7 @@ En Windows también sirve `iniciar-todo.bat`.
 | Archivo | Variables nuevas |
 |---|---|
 | `api-fastapi/.env.example` | `REPORTE_MAX_FILAS` (10000), `REPORTE_MAX_FILAS_PAGINA` (100), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` (`starttls`, `ssl` o `none`), `SMTP_TIMEOUT` |
-| `api-express/.env.example` | Sin variables nuevas. `CORS_ORIGINS` debe aceptar `https://localhost` para la app móvil |
+| `api-express/.env.example` | Sin variables nuevas. `CORS_ORIGINS` debe aceptar `https://localhost` para la app móvil (igual en FastAPI; en producción use una lista, no `*`) |
 | `presU/.env.example` | `VITE_POWERBI_URL` (URL del `src` del iframe de Power BI) |
 | `presU/.env.movil` | URL HTTPS de las API para compilar el APK. No tiene secretos |
 
@@ -59,7 +59,7 @@ En Windows también sirve `iniciar-todo.bat`.
 2. Cree una contraseña de aplicación.
 3. Configure: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_TLS=starttls`, `SMTP_USER=cuenta@gmail.com`, `SMTP_PASSWORD=<contraseña de aplicación>`, `SMTP_FROM=cuenta@gmail.com`.
 
-Para probar sin Internet, levante un servidor SMTP de prueba (por ejemplo `python -m aiosmtpd -n -l 127.0.0.1:1025`) y configure `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` y `SMTP_TLS=none`.
+Para probar sin Internet, levante un servidor SMTP de prueba (por ejemplo `python -m aiosmtpd -n -l 127.0.0.1:1025`, o [Mailpit](https://mailpit.axllent.org/) que además ofrece un buzón web en `http://127.0.0.1:8025`) y configure `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` y `SMTP_TLS=none`.
 
 ## Tablero (Power BI)
 
@@ -76,7 +76,7 @@ Para probar sin Internet, levante un servidor SMTP de prueba (por ejemplo `pytho
 - Cada documento admite como máximo `REPORTE_MAX_FILAS` filas. Si la consulta tiene más, la API responde **413** y pide acotar el rango.
 - El correo es **asíncrono** por defecto (`BackgroundTasks`): la API responde 202 y envía después.
 - La consulta SQL está documentada en `api-fastapi/app/services/consulta_prestamos.py`.
-- Medición de referencia: 10 000 filas se generan en **2,3 s (PDF, 1,7 MB)** y **2,9 s (Excel, 0,97 MB)** en el servidor local. Ver `docs/abet-ra1/`.
+- Medición de referencia (servidor local, mediana de 5): 10 000 filas se generan en **2,2 s (PDF, 1,6 MB, ~270 páginas)** y **3,0 s (Excel, 0,95 MB)**. Ver `docs/abet-ra1/mediciones/LEEME.md`.
 
 ## App móvil (APK)
 
@@ -92,10 +92,12 @@ cd android && gradlew assembleDebug   # requiere JDK 21 y Android SDK 37 (o abri
 ## Pruebas
 
 ```bash
-cd api-fastapi && pytest -v        # 42 pruebas (25 nuevas en tests/test_abet_ra1.py: reportes, tablero, roles, correo, KPIs)
+cd api-fastapi && pytest -v        # 43 pruebas (27 nuevas en tests/test_abet_ra1.py: reportes, tablero, roles, correo, KPIs, paginación PDF)
 cd api-express && npm test         # 7 pruebas
 python scripts/validar_kpis.py --csv datos_powerbi --salida validacion_kpis.csv   # KPI: API = SQL = CSV
 python scripts/medir_rendimiento.py --api http://127.0.0.1:8001 --salida mediciones # requiere API con REPORTE_MAX_FILAS alto
+python scripts/medir_criterio_10000.py --salida mediciones   # criterio: 10 000 filas < 5 s y 10 039 → 413
+python scripts/medir_correo.py --salida mediciones           # correo síncrono vs asíncrono
 ```
 
 La matriz de pruebas completa, con los resultados, está en `docs/abet-ra1/matriz_pruebas.md`.

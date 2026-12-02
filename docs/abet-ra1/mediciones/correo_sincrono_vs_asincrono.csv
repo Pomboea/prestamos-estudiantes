@@ -1,0 +1,13 @@
+caso,filas,formato,modo,respuesta_http_mediana_s
+1 semana,197,pdf,síncrono (200),0.1
+1 semana,197,pdf,asíncrono (202),0.013
+1 semana,197,excel,síncrono (200),0.098
+1 semana,197,excel,asíncrono (202),0.012
+1 mes,836,pdf,síncrono (200),0.275
+1 mes,836,pdf,asíncrono (202),0.015
+1 mes,836,excel,síncrono (200),0.283
+1 mes,836,excel,asíncrono (202),0.013
+10 000 filas,10000,pdf,síncrono (200),2.413
+10 000 filas,10000,pdf,asíncrono (202),0.018
+10 000 filas,10000,excel,síncrono (200),3.084
+10 000 filas,10000,excel,asíncrono (202),0.017
