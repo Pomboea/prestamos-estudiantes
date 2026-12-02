@@ -1,3 +1,107 @@
+# Actividad de medición ABET RA1 (COM11): Tablero, Reportes y App móvil
+
+> Rama `feature/abet-ra1`. Esta rama amplía presU con tres módulos sin crear un proyecto nuevo:
+> **Tablero** (Power BI más un tablero de respaldo), **Reportes** (PDF, Excel y correo) y **versión móvil** (APK con Capacitor).
+> La documentación técnica de apoyo está en [`docs/abet-ra1/`](docs/abet-ra1/).
+
+## Qué se agregó
+
+| Módulo | Backend (FastAPI) | Frontend (SvelteKit) | Base de datos |
+|---|---|---|---|
+| Tablero | `GET /api/dashboard/filtros`, `GET /api/dashboard/datos` (4 KPIs y 6 gráficos) | `/tablero`: `<iframe>` de Power BI (`VITE_POWERBI_URL`) más un tablero de respaldo con 4 KPIs, 6 gráficos de barras o circulares y 2 filtros | Vistas `vw_dash_prestamos`, `vw_dash_solicitudes`, `vw_dash_sanciones`, `vw_kpi_mensual`, `vw_kpi_global` y `vw_dim_categoria` (agregadas, sin datos personales) |
+| Reportes | `GET /api/reportes/opciones`, `GET /api/reportes/prestamos` (paginado), `GET /api/reportes/prestamos/pdf`, `GET /api/reportes/prestamos/excel`, `POST /api/reportes/prestamos/enviar-correo` | `/reportes`: 6 criterios (rango de fechas obligatorio, estado, categoría, programa y texto), tabla paginada, botones PDF, Excel y correo | Consulta de 8 tablas (`prestamo ⋈ solicitud_prestamo ⋈ objeto ⋈ categoria_objeto ⋈ usuario×2 ⋈ programa_academico ⋈ condicion_objeto ⟕ devolucion`) e índices nuevos |
+| Móvil | CORS para `https://localhost` | Capacitor 9 (`presU/android`), token en almacenamiento seguro (Android Keystore), descargas con Filesystem y FileOpener, URL de la API configurable | — |
+
+Los permisos de los módulos nuevos están en `moduloxrol` y se crean con `api-fastapi/sql/abet_ra1.sql`. Ese script es idempotente y lo aplica `python -m app.db.inicializar` en cada arranque, así que una BD existente, local o en la nube, se actualiza sola.
+
+| Rol | Tablero | Reportes |
+|---|---|---|
+| admin | Sí | Todos los préstamos. Envía a cualquier correo |
+| coordinador | Sí (solo lectura) | Todos los préstamos (solo lectura). Envía a cualquier correo |
+| estudiante | No (403) | Solo sus préstamos, como solicitante o como propietario. Solo puede enviarse el reporte a su propio correo |
+
+Usuarios de prueba:
+- `admin@uni.edu.co` / `Admin123*`
+- `patricia.restrepo@uni.edu.co` y `hernan.villa@uni.edu.co` / `Coordinador123*`
+- `ana@uni.edu.co` y `carlos@uni.edu.co` / `Estudiante123*`
+
+## Instalación y ejecución local
+
+```bash
+# 1) PostgreSQL: cree las BD 'prestamos' y 'prestamos_test'. MySQL: 'prestamos_aux' y 'prestamos_aux_test'.
+# 2) API FastAPI
+cd api-fastapi
+python -m venv .venv && .venv\Scripts\activate        # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+copy .env.example .env                                 # ajuste DATABASE_URL, SECRET_KEY y SMTP_*
+python -m app.db.inicializar                           # esquema + semilla + ampliación ABET (idempotente)
+python scripts/generar_datos_sinteticos.py --prestamos 15000   # OPCIONAL: volumen sintético para medir
+uvicorn app.main:app --reload --port 8000              # Swagger: http://localhost:8000/docs
+# 3) API Express
+cd ../api-express && npm install && copy .env.example .env && npm start   # puerto 3000
+# 4) Frontend
+cd ../presU && npm install && npm run dev               # http://localhost:5173
+```
+
+En Windows también sirve `iniciar-todo.bat`.
+
+## Variables de entorno (sin secretos en el repositorio)
+
+| Archivo | Variables nuevas |
+|---|---|
+| `api-fastapi/.env.example` | `REPORTE_MAX_FILAS` (10000), `REPORTE_MAX_FILAS_PAGINA` (100), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS` (`starttls`, `ssl` o `none`), `SMTP_TIMEOUT` |
+| `api-express/.env.example` | Sin variables nuevas. `CORS_ORIGINS` debe aceptar `https://localhost` para la app móvil |
+| `presU/.env.example` | `VITE_POWERBI_URL` (URL del `src` del iframe de Power BI) |
+| `presU/.env.movil` | URL HTTPS de las API para compilar el APK. No tiene secretos |
+
+**Correo en producción.** Ponga credenciales reales solo como variables de entorno, en el panel de Render o en el `.env` local, nunca en el código. Ejemplo con Gmail:
+1. Active la verificación en 2 pasos.
+2. Cree una contraseña de aplicación.
+3. Configure: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_TLS=starttls`, `SMTP_USER=cuenta@gmail.com`, `SMTP_PASSWORD=<contraseña de aplicación>`, `SMTP_FROM=cuenta@gmail.com`.
+
+Para probar sin Internet, levante un servidor SMTP de prueba (por ejemplo `python -m aiosmtpd -n -l 127.0.0.1:1025`) y configure `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` y `SMTP_TLS=none`.
+
+## Tablero (Power BI)
+
+1. Exporte las vistas a CSV con `python scripts/exportar_powerbi.py --salida datos_powerbi`. Se recomienda 1 vez al día.
+2. Arme el `.pbix` siguiendo `docs/abet-ra1/GUIA_POWERBI.md`, que explica las medidas DAX, los 6 visuales y los 2 segmentadores.
+3. Publique el informe y copie la URL del iframe en `presU/.env` como `VITE_POWERBI_URL=...`.
+4. Mientras no exista esa URL, la pestaña **Tablero de respaldo en la app** muestra los mismos KPIs, gráficos y filtros calculados por la API.
+
+**Este respaldo no reemplaza el archivo `.pbix` ni la publicación en Power BI que pide la guía.**
+
+## Reportes
+
+- La búsqueda es paginada: máximo 100 filas por página.
+- Cada documento admite como máximo `REPORTE_MAX_FILAS` filas. Si la consulta tiene más, la API responde **413** y pide acotar el rango.
+- El correo es **asíncrono** por defecto (`BackgroundTasks`): la API responde 202 y envía después.
+- La consulta SQL está documentada en `api-fastapi/app/services/consulta_prestamos.py`.
+- Medición de referencia: 10 000 filas se generan en **2,3 s (PDF, 1,7 MB)** y **2,9 s (Excel, 0,97 MB)** en el servidor local. Ver `docs/abet-ra1/`.
+
+## App móvil (APK)
+
+Las instrucciones reproducibles están en `docs/abet-ra1/COMO_COMPILAR.md`. En resumen:
+
+```bash
+cd presU
+npm run build:movil              # vite build --mode movil + cap sync android
+cd android && gradlew assembleDebug   # requiere JDK 21 y Android SDK 37 (o abrir la carpeta android/ en Android Studio)
+# APK: presU/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Pruebas
+
+```bash
+cd api-fastapi && pytest -v        # 42 pruebas (25 nuevas en tests/test_abet_ra1.py: reportes, tablero, roles, correo, KPIs)
+cd api-express && npm test         # 7 pruebas
+python scripts/validar_kpis.py --csv datos_powerbi --salida validacion_kpis.csv   # KPI: API = SQL = CSV
+python scripts/medir_rendimiento.py --api http://127.0.0.1:8001 --salida mediciones # requiere API con REPORTE_MAX_FILAS alto
+```
+
+La matriz de pruebas completa, con los resultados, está en `docs/abet-ra1/matriz_pruebas.md`.
+
+---
+
 # Sistema web de préstamos de objetos entre estudiantes universitarios — Parcial I
 
 Proyecto con **dos APIs y dos bases de datos**:
@@ -44,6 +148,8 @@ prestamos-estudiantes/
 | Rol | Correo | Contraseña |
 |---|---|---|
 | admin | admin@uni.edu.co | Admin123* |
+| coordinador | patricia.restrepo@uni.edu.co | Coordinador123* |
+| coordinador | hernan.villa@uni.edu.co | Coordinador123* |
 | estudiante | ana@uni.edu.co | Estudiante123* |
 | estudiante | carlos@uni.edu.co | Estudiante123* |
 
