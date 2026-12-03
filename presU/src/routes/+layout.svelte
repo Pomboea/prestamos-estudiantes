@@ -10,16 +10,28 @@
   import { sesion } from '$lib/index.js';
   import { onMount } from 'svelte';
   import { cargarToken } from '$lib/token.js';
+  import { instalarTiempoLimite } from '$lib/red.js';
 
   // El token se carga (en el móvil, desde el almacenamiento seguro) ANTES de mostrar las páginas
   let tokenListo = false;
-  onMount(async () => {
-    const token = await cargarToken();
-    if (!token && $sesion) {
-      localStorage.removeItem('sesion');
-      sesion.set(null);
-    }
-    tokenListo = true;
+  instalarTiempoLimite();
+  onMount(() => {
+    // Temporizador de seguridad: pase lo que pase, a los 4 s se muestra la app
+    const seguridad = setTimeout(() => (tokenListo = true), 4000);
+    (async () => {
+      try {
+        const token = await cargarToken();
+        if (!token && $sesion) {
+          localStorage.removeItem('sesion');
+          sesion.set(null);
+        }
+      } catch (e) {
+        /* sin sesión */
+      } finally {
+        tokenListo = true;
+        clearTimeout(seguridad);
+      }
+    })();
   });
 
   // Protección de rutas: sin sesión -> /login. Con sesión, solo los módulos de moduloxrol.
