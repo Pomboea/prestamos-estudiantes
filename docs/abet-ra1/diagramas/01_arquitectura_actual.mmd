@@ -1,0 +1,19 @@
+%% Arquitectura ACTUAL de presU (antes de la actividad ABET RA1)
+flowchart TB
+  U["Usuario en navegador<br/>admin · coordinador · estudiante"]
+  subgraph FE["Frontend (Render Static Site)"]
+    SV["presU · SvelteKit (adapter-static)<br/>21 módulos CRUD · menú desde moduloxrol<br/>token JWT en localStorage"]
+  end
+  subgraph BE["Backends (Render Web Services, plan gratis)"]
+    FA["API principal · FastAPI (Python 3.12)<br/>/api/auth · /api/flujo · CRUD 17 recursos<br/>JWT HS256 · permisos moduloxrol"]
+    EX["API auxiliar · Express 5 (Node.js)<br/>puntos de entrega · horarios<br/>tipos y reportes de incidencia"]
+  end
+  subgraph DB["Bases de datos"]
+    PG[("PostgreSQL · prestamos<br/>17 tablas · 3FN · borrado lógico<br/>Render PostgreSQL")]
+    MY[("MySQL · prestamos_aux<br/>4 tablas<br/>Railway")]
+  end
+  U -->|HTTPS| SV
+  SV -->|"HTTPS · JSON · Bearer JWT"| FA
+  SV -->|"HTTPS · JSON · Bearer JWT (misma SECRET_KEY)"| EX
+  FA -->|"SQL · psycopg2 (SQLAlchemy 2)"| PG
+  EX -->|"SQL · mysql2"| MY

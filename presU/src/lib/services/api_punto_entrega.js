@@ -1,13 +1,15 @@
+import { obtenerToken, borrarToken } from '$lib/token.js';
 // Servicio de PuntosEntrega - API Express (MySQL)
 // Dirección de la API Express (MySQL). En local pasa por el proxy '/api-aux' de vite.config.js;
 // en la nube se usa VITE_API_AUX_URL.
-const API = import.meta.env.VITE_API_AUX_URL ? import.meta.env.VITE_API_AUX_URL + '/api' : '/api-aux';
+const API_AUX = (typeof window !== 'undefined' && window.__PRESU_API_AUX__) || import.meta.env.VITE_API_AUX_URL;
+const API = API_AUX ? API_AUX + '/api' : '/api-aux';
 
 // Cabeceras de la petición: JSON y, si hay sesión, el token JWT
 function encabezados(conJson = false) {
   const cabeceras = {};
   if (conJson) cabeceras['Content-Type'] = 'application/json';
-  const token = localStorage.getItem('token');
+  const token = obtenerToken();
   if (token) cabeceras['Authorization'] = 'Bearer ' + token;
   return cabeceras;
 }
@@ -22,7 +24,7 @@ async function procesarRespuesta(respuesta) {
       if (typeof detalle !== 'string') detalle = detalle.map((d) => d.msg).join(', ');
     } catch (e) {}
     if (respuesta.status === 401) {
-      localStorage.removeItem('token');
+      borrarToken();
       localStorage.removeItem('sesion');
     }
     throw new Error('Error ' + respuesta.status + ': ' + detalle);

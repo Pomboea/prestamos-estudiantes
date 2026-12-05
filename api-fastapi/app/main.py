@@ -6,17 +6,20 @@ from sqlalchemy import text
 
 from app.core.config import config
 from app.db.session import motor
-from app.routers import auth, flujo, recursos
+from app.routers import auth, dashboard, flujo, recursos, reportes
 
 app = FastAPI(title="API Préstamos de Objetos entre Estudiantes",
               description="Parcial I - BD principal PostgreSQL + FastAPI + JWT. Borrado lógico con campo 'estado'.",
               version="1.0.0")
 
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS.split(","),
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"],
+                   expose_headers=["Content-Disposition", "X-Reporte-Filas", "X-Reporte-Tiempo-ms"])
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(flujo.router, prefix="/api")
+app.include_router(reportes.router, prefix="/api")
+app.include_router(dashboard.router, prefix="/api")
 for r in recursos.routers:
     app.include_router(r, prefix="/api")
 

@@ -1,0 +1,35 @@
+%% Arquitectura PROPUESTA (ABET RA1): Tablero (Power BI + respaldo), Reportes y App móvil
+flowchart TB
+  U["Navegador<br/>admin · coordinador · estudiante"]
+  M["App Android (APK)<br/>Capacitor 9 · WebView<br/>token en Android Keystore"]
+  subgraph FE["Frontend presU (SvelteKit estático)"]
+    SV["Módulos CRUD existentes"]
+    TB["[NUEVO] /tablero<br/>iframe Power BI (VITE_POWERBI_URL)<br/>+ tablero de respaldo (4 KPI, 6 gráficos, 2 filtros)"]
+    RP["[NUEVO] /reportes<br/>búsqueda 6 criterios · tabla paginada<br/>PDF · Excel · correo"]
+  end
+  subgraph API["API principal · FastAPI"]
+    AU["/api/auth (JWT + moduloxrol)"]
+    RR["[NUEVO] /api/reportes/*<br/>consulta 8 tablas · reportlab · openpyxl<br/>límite 10 000 filas · BackgroundTasks"]
+    DR["[NUEVO] /api/dashboard/*<br/>KPIs y series desde vistas"]
+  end
+  EX["API auxiliar · Express<br/>(sin cambios: catálogos de apoyo)"]
+  subgraph DATOS["PostgreSQL · prestamos"]
+    T[("17 tablas transaccionales")]
+    V[("[NUEVO] vistas vw_dash_* / vw_kpi_*<br/>agregadas · anonimizadas")]
+  end
+  MY[("MySQL · prestamos_aux")]
+  CSV["[NUEVO] exportar_powerbi.py<br/>CSV diarios (02:00)"]
+  OD["OneDrive / SharePoint<br/>institucional"]
+  PBI["Power BI Service<br/>informe publicado<br/>(Publicar en la web: solo agregados)"]
+  SMTP["Servidor SMTP<br/>(Gmail / Office 365 por variables de entorno)"]
+  U -->|HTTPS| FE
+  M -->|"WebView carga el build local · HTTPS a las APIs"| FE
+  SV & TB & RP -->|"HTTPS · JSON · Bearer JWT"| API
+  SV -->|"HTTPS · JSON · Bearer JWT"| EX
+  RR & DR & AU --> T
+  DR --> V
+  V --> T
+  EX --> MY
+  V -->|"SQL lectura 1 vez/día"| CSV --> OD -->|"actualización programada"| PBI
+  TB -. "iframe HTTPS (sin token de presU)" .-> PBI
+  RR -->|"SMTP + STARTTLS 587 · adjunto PDF/XLSX"| SMTP

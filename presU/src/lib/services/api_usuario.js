@@ -1,14 +1,15 @@
+import { obtenerToken, borrarToken, guardarToken } from '$lib/token.js';
 import { sesion } from '$lib/index.js';
 // Servicio de Usuarios - API FastAPI (PostgreSQL)
 // Dirección de la API FastAPI (PostgreSQL). En local queda '' y el proxy '/api' de vite.config.js la reenvía;
 // en la nube se usa VITE_API_URL.
-const API = import.meta.env.VITE_API_URL || '';
+const API = (typeof window !== 'undefined' && window.__PRESU_API__) || import.meta.env.VITE_API_URL || '';
 
 // Cabeceras de la petición: JSON y, si hay sesión, el token JWT
 function encabezados(conJson = false) {
   const cabeceras = {};
   if (conJson) cabeceras['Content-Type'] = 'application/json';
-  const token = localStorage.getItem('token');
+  const token = obtenerToken();
   if (token) cabeceras['Authorization'] = 'Bearer ' + token;
   return cabeceras;
 }
@@ -23,7 +24,7 @@ async function procesarRespuesta(respuesta) {
       if (typeof detalle !== 'string') detalle = detalle.map((d) => d.msg).join(', ');
     } catch (e) {}
     if (respuesta.status === 401) {
-      localStorage.removeItem('token');
+      borrarToken();
       localStorage.removeItem('sesion');
     }
     throw new Error('Error ' + respuesta.status + ': ' + detalle);
@@ -87,7 +88,7 @@ export async function iniciarSesion(correo, contrasena) {
     body: JSON.stringify({ correo: correo, contrasena: contrasena })
   });
   const datos = await procesarRespuesta(respuesta);
-  localStorage.setItem('token', datos.access_token);
+  await guardarToken(datos.access_token);
   const perfil = await obtenerMisModulos();
   const nuevaSesion = { ...perfil, id_usuario: datos.id_usuario };
   localStorage.setItem('sesion', JSON.stringify(nuevaSesion));
@@ -96,7 +97,7 @@ export async function iniciarSesion(correo, contrasena) {
 }
 
 export function cerrarSesion() {
-  localStorage.removeItem('token');
+  borrarToken();
   localStorage.removeItem('sesion');
   sesion.set(null);
 }

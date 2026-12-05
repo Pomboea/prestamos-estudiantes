@@ -1,0 +1,14 @@
+{
+  "appId": "co.edu.iub.presu",
+  "appName": "presU",
+  "webDir": "build",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}

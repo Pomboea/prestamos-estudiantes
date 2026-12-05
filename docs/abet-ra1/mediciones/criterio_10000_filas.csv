@@ -1,0 +1,4 @@
+formato,filas,repeticiones,mediana_s,max_s,tamano_mb,criterio,cumple
+pdf,10000,5,2.216,2.25,1.63,< 5 s,Sí
+excel,10000,5,3.014,3.116,0.95,< 5 s,Sí
+pdf (rango 2025-09-05..),10039,1,,,,HTTP 413,Sí

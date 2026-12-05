@@ -1,0 +1,63 @@
+%% Modelo ER de las tablas usadas por Reportes y Tablero (cardinalidades crow's foot)
+erDiagram
+  FACULTAD ||--|{ PROGRAMA_ACADEMICO : "agrupa"
+  PROGRAMA_ACADEMICO |o--o{ USUARIO : "matricula (opcional)"
+  ROL ||--o{ USUARIO : "asigna"
+  USUARIO ||--o{ OBJETO : "es propietario"
+  CATEGORIA_OBJETO ||--o{ OBJETO : "clasifica"
+  OBJETO ||--o{ SOLICITUD_PRESTAMO : "se solicita"
+  USUARIO ||--o{ SOLICITUD_PRESTAMO : "solicita"
+  ESTADO_SOLICITUD ||--o{ SOLICITUD_PRESTAMO : "estado"
+  SOLICITUD_PRESTAMO ||--o| PRESTAMO : "genera (UNIQUE id_solicitud)"
+  CONDICION_OBJETO ||--o{ PRESTAMO : "condición de entrega"
+  PRESTAMO ||--o| DEVOLUCION : "se cierra con (UNIQUE id_prestamo)"
+  CONDICION_OBJETO ||--o{ DEVOLUCION : "condición de devolución"
+  PRESTAMO |o--o{ SANCION : "origina (opcional)"
+  USUARIO ||--o{ SANCION : "recibe"
+  FACULTAD { int id_facultad PK
+    string nombre UK }
+  PROGRAMA_ACADEMICO { int id_programa PK
+    string codigo UK "ING-SIS"
+    string nombre
+    int id_facultad FK }
+  USUARIO { int id_usuario PK
+    string nombres
+    string apellidos
+    string codigo_estudiantil UK
+    int id_rol FK
+    int id_programa FK "NULL para admin/coordinador" }
+  ROL { int id_rol PK
+    string nombre UK }
+  CATEGORIA_OBJETO { int id_categoria PK
+    string nombre UK }
+  OBJETO { int id_objeto PK
+    string codigo UK "OBJ-0001"
+    string nombre
+    int id_categoria FK
+    int id_propietario FK }
+  ESTADO_SOLICITUD { int id_estado_solicitud PK
+    string nombre UK }
+  SOLICITUD_PRESTAMO { int id_solicitud PK
+    string codigo UK "SOL-0001 = código del préstamo"
+    int id_objeto FK
+    int id_solicitante FK
+    int id_estado_solicitud FK
+    date fecha_inicio_deseada }
+  PRESTAMO { int id_prestamo PK
+    int id_solicitud FK,UK
+    timestamp fecha_prestamo "criterio rango de fechas"
+    date fecha_devolucion_esperada
+    int id_condicion_entrega FK
+    bool estado "borrado lógico" }
+  DEVOLUCION { int id_devolucion PK
+    int id_prestamo FK,UK
+    timestamp fecha_devolucion
+    int id_condicion_devolucion FK }
+  CONDICION_OBJETO { int id_condicion PK
+    string nombre UK }
+  SANCION { int id_sancion PK
+    string codigo UK
+    int id_usuario FK
+    int id_prestamo FK "NULL permitido"
+    string motivo
+    date fecha_inicio }

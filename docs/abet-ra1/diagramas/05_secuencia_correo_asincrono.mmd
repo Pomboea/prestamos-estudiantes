@@ -1,0 +1,21 @@
+%% Envío de reporte por correo con BackgroundTasks (asíncrono)
+sequenceDiagram
+  autonumber
+  actor U as Usuario (Svelte / App)
+  participant F as FastAPI /api/reportes
+  participant DB as PostgreSQL
+  participant S as Servidor SMTP
+  U->>F: POST /prestamos/enviar-correo {criterios, formato, destinatario} + Bearer JWT
+  F->>F: valida JWT, permiso 'reportes'·leer (moduloxrol), entradas (422) y destinatario (estudiante → solo su correo, 403)
+  F->>DB: SELECT COUNT(*) … (8 tablas, filtros, restricción por rol)
+  DB-->>F: n filas
+  alt n > REPORTE_MAX_FILAS (10 000)
+    F-->>U: 413 "acote el rango"
+  else n ≤ 10 000
+    F-->>U: 202 Accepted "se enviará en unos segundos" (~12 ms)
+    Note over F: BackgroundTasks: después de responder
+    F->>DB: SELECT … ORDER BY fecha (n filas)
+    F->>F: genera PDF (reportlab) o XLSX (openpyxl) con formato corporativo
+    F->>S: SMTP STARTTLS + login (variables de entorno) + MIME con adjunto
+    S-->>F: 250 OK (o error → se registra en el log)
+  end

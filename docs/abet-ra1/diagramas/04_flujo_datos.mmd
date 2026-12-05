@@ -1,0 +1,31 @@
+%% Flujo de datos con protocolo · formato · autenticación en cada enlace
+flowchart LR
+  subgraph Clientes
+    WEB["Svelte en navegador"]
+    APP["App Android<br/>(Capacitor WebView)"]
+  end
+  FA["FastAPI<br/>(reportes, tablero, auth)"]
+  EX["Express.js<br/>(catálogos auxiliares)"]
+  PG[("PostgreSQL<br/>tablas + vistas")]
+  MY[("MySQL")]
+  ETL["exportar_powerbi.py<br/>(tarea programada)"]
+  ONE["OneDrive/SharePoint"]
+  PBI["Power BI Service"]
+  SMTP["Servidor SMTP"]
+  BUZ["Buzón del destinatario"]
+  FS["Almacenamiento del teléfono<br/>(caché de la app) + visor PDF/Excel"]
+
+  WEB -->|"① HTTPS POST /api/auth/login-json · JSON · correo+contraseña → JWT HS256 (60 min)"| FA
+  APP -->|"① igual; JWT guardado en Android Keystore"| FA
+  WEB -->|"② HTTPS GET /api/reportes/prestamos · query string · Bearer JWT · rol→filtro"| FA
+  WEB -->|"③ HTTPS GET /api/reportes/prestamos/pdf|excel · respuesta binaria application/pdf | xlsx · Bearer JWT"| FA
+  APP -->|"③' misma petición; el binario se escribe con Filesystem y se abre con FileOpener"| FS
+  WEB -->|"④ HTTPS POST /enviar-correo · JSON · Bearer JWT → 202"| FA
+  FA -->|"⑤ SMTP 587 + STARTTLS · MIME multipart con adjunto · usuario/contraseña de aplicación (variables de entorno)"| SMTP --> BUZ
+  WEB -->|"⑥ HTTPS GET /api/dashboard/datos · JSON · Bearer JWT (solo admin/coordinador)"| FA
+  FA -->|"SQL parametrizado · TCP 5432 (TLS en la nube) · usuario de BD"| PG
+  WEB -->|"HTTPS · JSON · Bearer JWT (misma SECRET_KEY)"| EX --> |"SQL · TCP 3306"| MY
+  PG -->|"⑦ SELECT vistas anonimizadas 1 vez/día"| ETL -->|"⑧ CSV UTF-8 · HTTPS (cliente OneDrive) · cuenta institucional"| ONE
+  ONE -->|"⑨ actualización programada · OAuth2 Microsoft"| PBI
+  WEB -. "⑩ iframe HTTPS app.powerbi.com/view?r=… · sin JWT de presU (público: solo agregados)" .-> PBI
+  APP -. "⑩' iframe dentro del WebView (requiere Internet)" .-> PBI
